@@ -2,6 +2,7 @@
 
 namespace SuperElf\Tests\Competitions;
 
+use App\Services\CupRoundRescheduler;
 use DateTimeImmutable;
 use League\Period\Period as LeaguePeriod;
 use Random\Engine\Mt19937;
@@ -9,6 +10,7 @@ use Random\Randomizer;
 use Sports\Association;
 use Sports\Competition;
 use Sports\Game\Against as AgainstGame;
+use Sports\Game\State;
 use Sports\Output\StructureOutput;
 use Sports\Ranking\PointsCalculation;
 use Sports\Season;
@@ -144,6 +146,84 @@ final class CupCreatorTest extends TestCase
             $structure,
             [[6, 7, 8], [10, 11, 12], [23, 24, 25], [27, 28, 29], [31, 32, 33]]
         );
+    }
+
+    public function testRescheduleCupRoundPreservesGamesAndOtherRounds(): void
+    {
+        $games = $this->getFiveRoundCupGames();
+        $plan = (new CupRoundRescheduler())->plan($games, [14, 15, 16], [23, 24, 25]);
+
+        self::assertCount(12, $plan);
+        foreach ($plan as $entry) {
+            self::assertSame($entry['game']->getGameRoundNumber() + 9, $entry['target']);
+            self::assertSame(3, $entry['game']->getRound()->getNumberAsValue());
+        }
+        self::assertSame([14, 15, 16], array_values(array_unique(array_map(
+            fn(array $entry): int => $entry['game']->getGameRoundNumber(),
+            $plan
+        ))));
+    }
+
+    public function testRescheduleRejectsIncompleteTie(): void
+    {
+        $games = $this->getFiveRoundCupGames();
+        foreach ($games as $index => $game) {
+            if ($game->getRound()->getNumberAsValue() === 3 && $game->getGameRoundNumber() === 14) {
+                unset($games[$index]);
+                break;
+            }
+        }
+        $this->expectExceptionMessage('Cup tie does not contain exactly the source game rounds');
+        (new CupRoundRescheduler())->plan(array_values($games), [14, 15, 16], [23, 24, 25]);
+    }
+
+    public function testRescheduleRejectsStartedGames(): void
+    {
+        $games = $this->getFiveRoundCupGames();
+        foreach ($games as $game) {
+            if ($game->getRound()->getNumberAsValue() === 3) {
+                $game->setState(State::Finished);
+                break;
+            }
+        }
+        $this->expectExceptionMessage('Cup round contains started games or scores');
+        (new CupRoundRescheduler())->plan($games, [14, 15, 16], [23, 24, 25]);
+    }
+
+    public function testRescheduleRejectsScoresOnCreatedGames(): void
+    {
+        $games = $this->getFiveRoundCupGames();
+        foreach ($games as $game) {
+            if ($game->getRound()->getNumberAsValue() === 3) {
+                new \Sports\Score\Against($game, 1, 0, 1);
+                break;
+            }
+        }
+        $this->expectExceptionMessage('Cup round contains started games or scores');
+        (new CupRoundRescheduler())->plan($games, [14, 15, 16], [23, 24, 25]);
+    }
+
+    public function testRescheduleRejectsOverlappingLaterRound(): void
+    {
+        $this->expectExceptionMessage('Target game rounds conflict with another cup round');
+        (new CupRoundRescheduler())->plan($this->getFiveRoundCupGames(), [14, 15, 16], [26, 27, 28]);
+    }
+
+    /** @return list<AgainstGame> */
+    private function getFiveRoundCupGames(): array
+    {
+        $round = $this->createFiveRoundCupGames(18, 12)->getSingleCategory()->getRootRound();
+        $games = [];
+        while ($round !== null) {
+            foreach ($round->getGames() as $game) {
+                if ($game instanceof AgainstGame) {
+                    $games[] = $game;
+                }
+            }
+            $children = $round->getChildren();
+            $round = array_shift($children);
+        }
+        return $games;
     }
 
     public function testCupCompetitorsArePlacedInRandomOrder(): void
