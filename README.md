@@ -1,17 +1,115 @@
 # SuperElf API
 
+## Speelronden en viewperiodes: huidige werking
+
+Een Eredivisie-speelronde heeft een nummer; een SuperElf-`GameRound` is
+dat nummer **binnen één viewperiode**. Het gaat dus niet om hetzelfde als een
+bekerronde, die uit drie SuperElf-bekerwedstrijden bestaat.
+
+| Onderdeel | Huidige regel |
+|---|---|
+| Indeling | Een bronwedstrijd hoort op basis van haar aanvang bij een viewperiode: begin inbegrepen, einde uitgesloten. Iedere viewperiode krijgt elk rondenummer waarin minstens één wedstrijd valt. |
+| Samengestelde opstelling | De assemble-viewperiode begint na het samenstellen en eindigt bij de start van de transferperiode. In de transferperiode zelf wordt de opstelling aangepast. |
+| Transferopstelling | De transfer-viewperiode begint na de transferperiode en loopt tot het einde van de ingestelde periode. De validator verlangt dat er tijdens de transferperiode geen bronwedstrijden beginnen. |
+| Competitie | Bij het aanmaken ontstaat per `GameRound` in de assemble- én transfer-viewperiode een competitiewedstrijd; de punten worden met de opstelling van de betreffende periode berekend. |
+| Beker | Iedere tweestrijd gebruikt drie speelronden. `CupCreator` kiest bij het aanmaken groepen van drie uit de beschikbare rondes per viewperiode; de indeling en uitzonderingen staan hieronder. Een bronronde die in twee viewperiodes valt, is niet uitgesloten. |
+| Overlap | Begint een deel van dezelfde Eredivisie-speelronde vóór de transferperiode en een ander deel erna, dan bestaan twee afzonderlijke `GameRound`-objecten met hetzelfde nummer, één per viewperiode. Een voetballer die in beide delen speelt, kan daardoor in beide statistieken en opstellingen voorkomen. |
+
+De competitie- en bekerverwerking is bij een gedeeld rondenummer niet volledig
+van elkaar geïsoleerd: `SuperElfSyncer` zoekt poolwedstrijden op nummer en
+verwerkt ze vervolgens voor beide viewperiodes. Daarbij worden bestaande scores
+verwijderd en opnieuw opgebouwd; de laatste verwerking kan dus de score van de
+andere periode overschrijven. De status van een ronde wordt bovendien bepaald
+aan de hand van alle bronwedstrijden met dat nummer, niet per viewperiode.
+
+De synchronisatie selecteert bronwedstrijden met een exclusieve bovengrens.
+Let op: `ViewPeriodRepository::findGameRoundShells` gebruikt momenteel een
+**inclusieve** eindgrens; een wedstrijd precies op de grens kan daar anders
+worden weergegeven. De validator controleert op wedstrijden tijdens de
+bewerkperioden en op overlappende viewperiodes, maar verbiedt niet dat hetzelfde
+speelrondenummer in twee viewperiodes voorkomt.
+
+De relevante code staat in
+[`SuperElfGameRoundSyncer`](app/Syncers/SuperElfGameRoundSyncer.php),
+[`CompetitionCreator`](domain/Competitions/CompetitionCreator.php),
+[`CupCreator`](domain/Competitions/CupCreator.php),
+[`SuperElfSyncer`](app/Syncers/SuperElfSyncer.php) en de
+[`CompetitionConfigValidator`](app/Commands/Validators/CompetitionConfigValidator.php).
+
+## Nieuwe regel bij meerdere optredens in één speelronde
+
+**Afgesproken ontwerp; nog niet geïmplementeerd.** Vanaf seizoen 2026/2027 telt
+voor een voetballer per broncompetitie en speelrondenummer alleen zijn eerste
+daadwerkelijke optreden, ongeacht viewperiode, pool, SuperElf-opstelling of
+positie als basis- of wisselspeler. Gebruik de identiteit van de persoon, niet
+die van een periodegebonden `S11Player`. Een optreden met nul of negatieve
+punten telt ook als zijn ene optreden; niet spelen telt niet als optreden.
+Een later optreden levert geen SuperElf-punten op, ook niet als de voetballer
+bij de eerste wedstrijd niet in de opstelling van een deelnemer stond.
+
+Voorbeeld: een voetballer speelt vóór de transferperiode in ronde 16 en verdient
+4 punten. Na de transferperiode speelt hij voor een andere club opnieuw in
+ronde 16 en zou hij 6 punten verdienen. Alleen de eerste 4 punten kunnen voor
+de betreffende opstelling meetellen; de 6 punten niet. Dit geldt ook als hij
+na de transferperiode als SuperElf-wisselspeler zou invallen. Staat hij pas na
+de transferperiode in de opstelling, dan krijgt die deelnemer voor hem geen
+punten voor ronde 16.
+
+### Aandachtspunten voor implementatie
+
+- Behoud de twee viewperiodes, hun eigen opstellingen en ruwe
+  wedstrijdstatistieken. Beperk de **puntenbijdrage**, niet de vastlegging van
+  een werkelijk optreden. Wijzig de gewone wisselregels niet stilzwijgend.
+- Bepaal het eerste optreden op basis van bronwedstrijd en werkelijke
+  deelname, chronologisch en met een deterministische afhandeling van gelijke
+  aanvangstijden. Het resultaat mag niet afhangen van import- of
+  synchronisatievolgorde. Een niet-opgestelde speler of reserve die niet in
+  het veld komt, heeft nog geen optreden verbruikt.
+- Dek ook twee optredens in dezelfde viewperiode af:
+  [`StatisticsSyncer`](app/Syncers/StatisticsSyncer.php) vervangt nu een
+  bestaande statistiek per `S11Player` en `GameRound`; de huidige unieke sleutel
+  bevat geen bronwedstrijd. Onderzoek daarom de brondeelname, niet alleen de
+  reeds opgeslagen periodestatistiek.
+- Pas dezelfde selectie consequent toe bij rondepunten, formatieplaatsen,
+  periodetotalen, seizoenstotalen, competitiewedstrijden en bekerwedstrijden.
+  Houd ruwe statistieken en feitelijke wisseloptredens apart van meetellende
+  punten; controleer ook badges en API/frontend-weergaven op consistentie.
+- Los de hierboven beschreven verwerking op rondenummer op, zodat
+  poolwedstrijden en scores bij dubbele rondenummers niet door de andere
+  viewperiode worden overschreven. Beoordeel expliciet hoe een bekerwedstrijd
+  met zo'n gedeelde bronronde de twee periodebijdragen verwerkt en wanneer deze
+  als afgerond geldt; behoud de normale kwalificatievolgorde.
+- Bij gewijzigde opstellingen, uitslagen, deelname, afgelastingen of verplaatste
+  wedstrijden moet herberekening ook een eerder gekozen optreden kunnen
+  vervangen. Maak de verwerking herhaalbaar en invalideer betrokken
+  ronde- en periodecaches in beide viewperiodes.
+- Activeer de regel vanaf 2026/2027 zonder oudere seizoenen te wijzigen.
+  Inventariseer vóór eventuele herberekening de gevolgen voor bestaande
+  totalen, bekeruitslagen en al toegewezen kwalificaties. Voer geen
+  onomkeerbare correcties aan afgeronde competities uit zonder expliciete
+  goedkeuring.
+- Test minimaal: eerste optreden vóór en tweede ná de transferperiode;
+  basis/wissel en wissel/basis; eerste optreden zonder punten of met negatieve
+  punten; niet gespeeld gevolgd door wel gespeeld; twee optredens in dezelfde
+  viewperiode; verschillende pools en seizoenen; synchronisatie in omgekeerde
+  volgorde; correctie van het eerste optreden; en de gevolgen voor
+  competitietotalen, bekerscores en caches. Test ook wedstrijden exact op een
+  viewperiodegrens.
+
 ## Indeling van vijf bekerrondes
 
 De beker heeft vijf rondes bij 17 tot en met 32 geldige pooldeelnemers. Iedere
 bekerronde bestaat per tweestrijd uit drie wedstrijden, verspreid over drie
-chronologisch opeenvolgende wedstrijdrondes van de Eredivisie. Deze waarde is
-vastgelegd als `BaseCreator::NrOfAgainstGamesPerRound`.
+opeenvolgende posities in de geselecteerde Eredivisie-wedstrijdrondes. Dat
+hoeven niet opeenvolgende rondenummers te zijn. Deze waarde is vastgelegd als
+`BaseCreator::NrOfAgainstGamesPerRound`.
 
 De wedstrijdrondes worden bepaald aan de hand van de wedstrijden van de
 Eredivisie die binnen de viewperiode vallen. Deze worden op aanvangstijd
 oplopend opgehaald en als unieke wedstrijdronden aan de viewperiode gekoppeld.
 
-Voor vijf bekerrondes verdeelt `CupCreator` de rondes als volgt:
+Voor vijf bekerrondes, minstens 16 assemble-rondes en precies 12
+transfer-rondes verdeelt `CupCreator` de rondes als volgt:
 
 | Viewperiode | Posities van Eredivisie-wedstrijdrondes | Gebruik |
 |---|---:|---|
@@ -45,6 +143,9 @@ Daaruit volgen deze voorwaarden:
   `not enough gameRounds`.
 - De grenzen van de viewperiodes moeten zo zijn ingesteld dat de gewenste
   Eredivisie-wedstrijden daadwerkelijk binnen de betreffende periode vallen.
+- De transferposities in de tabel gelden bij precies 12 transfer-rondes: de
+  finale en halve finale worden vanaf het einde van de lijst gekozen. Bij een
+  andere lengte verschuiven die posities.
 
 De verdeling zelf staat in
 [`domain/Competitions/CupCreator.php`](domain/Competitions/CupCreator.php). Het
@@ -54,3 +155,17 @@ De chronologische selectie van Eredivisie-wedstrijdrondes staat in
 [`app/Repositories/Sports/AgainstGameRepository.php`](app/Repositories/Sports/AgainstGameRepository.php)
 en de koppeling aan viewperiodes in
 [`app/Syncers/SuperElfGameRoundSyncer.php`](app/Syncers/SuperElfGameRoundSyncer.php).
+
+## Een bekerronde verplaatsen
+
+Met onderstaand commando bekijk je eerst welke bekerwedstrijden van alle pools
+worden verplaatst. Voeg `--apply` toe om de wijziging op te slaan:
+
+```sh
+php bin/console.php app:reschedule-cup-round --league=Eredivisie --season=2026/2027 --from=17,18,19 --to=22,23,24
+```
+
+Het commando verplaatst uitsluitend een volledige, nog niet begonnen bekerronde,
+zonder uitslagen of deelnemers te verwijderen. De oude en nieuwe Eredivisie-
+speelrondes moeten nog niet begonnen zijn en de nieuwe rondes mogen niet met
+andere bekerrondes conflicteren. Alle wijzigingen worden in één transactie opgeslagen.

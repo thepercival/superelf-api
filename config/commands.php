@@ -15,6 +15,7 @@ use App\Commands\PersonCommand;
 use App\Commands\PlayerTotals as UpdatePlayerTotalsCommand;
 use App\Commands\PoolCompetitionsCommand;
 use App\Commands\RemovePoolsCommand;
+use App\Commands\RescheduleCupRoundCommand;
 use App\Commands\PoolUserCommand;
 use App\Commands\PoolUserCopyCommand;
 use App\Commands\Sync as SyncCommand;
@@ -76,6 +77,9 @@ $commands = [
     },
     "app:remove-pools" => function (ContainerInterface $container): RemovePoolsCommand {
         return new RemovePoolsCommand($container);
+    },
+    "app:reschedule-cup-round" => function (ContainerInterface $container): RescheduleCupRoundCommand {
+        return new RescheduleCupRoundCommand($container);
     },
     "app:create-transfer-formations" => function (ContainerInterface $container): CreateFormationsCommand {
         return new CreateFormationsCommand($container);

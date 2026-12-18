@@ -1,5 +1,11 @@
 # SuperElf Workspace Guidelines
 
+For SuperElf domain tasks, read the relevant business-rule sections in
+[`README.md`](../README.md) and keep them current as rules are agreed. Distinguish
+implemented behavior from future design; do not assume a proposed rule already
+exists in code. The workspace map is in
+[`superelf-workspace.instructions.md`](instructions/superelf-workspace.instructions.md).
+
 ## Repository Boundaries
 
 - This workspace contains multiple PHP packages plus `superelf-api` and `superelf-frontend`. Run commands from the owning project directory.
