@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\AuthAction;
 use App\Actions\ChatMessageAction;
+use App\Actions\SurveyAction;
 use App\Actions\CompetitionConfigAction;
 use App\Actions\FormationAction;
 use App\Actions\GameRoundAction;
@@ -270,6 +271,11 @@ return function (App $app): void {
                     );
 
                     $group->options('poules/{pouleId}/messages', ChatMessageAction::class . ':options');
+                    $group->options('survey', SurveyAction::class . ':options');
+                    $group->get('survey', SurveyAction::class . ':fetch')->add(UserThroughPoolAuthMiddleware::class);
+                    $group->post('survey', SurveyAction::class . ':add')->add(UserThroughPoolAuthMiddleware::class);
+                    $group->options('survey/results', SurveyAction::class . ':options');
+                    $group->get('survey/results', SurveyAction::class . ':results')->add(UserThroughPoolAuthMiddleware::class);
                     $group->get('poules/{pouleId}/messages', ChatMessageAction::class . ':fetch')
                         ->add(UserThroughPoolAuthMiddleware::class);
                     $group->post('poules/{pouleId}/messages', ChatMessageAction::class . ':add')

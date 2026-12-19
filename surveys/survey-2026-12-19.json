@@ -1,0 +1,13 @@
+{
+  "title": "Eerste enquête live!",
+  "intro": "We horen graag wat je van SuperElf vindt.",
+  "start": "2026-12-19T00:00:00+01:00",
+  "end": "2027-01-01T00:00:00+01:00",
+  "questions": [
+    { "type": "yesno", "text": "De beker-competitie heeft een toegevoegde waarde" },
+    { "type": "yesno", "text": "Een assist voor een middenvelder of aanvaller gaat van 1 naar 2 punten" },
+    { "type": "yesno", "text": "Ik wil een bericht ontvangen wanneer er een wedstrijd is verwerkt" },
+    { "type": "yesno", "text": "Ik wil een bericht ontvangen wanneer er een wedstrijdronde is verwerkt" },
+    { "type": "open", "text": "Wat kan beter?" }
+  ]
+}
