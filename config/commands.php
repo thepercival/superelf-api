@@ -16,6 +16,8 @@ use App\Commands\PlayerTotals as UpdatePlayerTotalsCommand;
 use App\Commands\PoolCompetitionsCommand;
 use App\Commands\RemovePoolsCommand;
 use App\Commands\RescheduleCupRoundCommand;
+use App\Commands\SurveyResultsCommand;
+use App\Commands\SurveyImportCommand;
 use App\Commands\PoolUserCommand;
 use App\Commands\PoolUserCopyCommand;
 use App\Commands\Sync as SyncCommand;
@@ -80,6 +82,12 @@ $commands = [
     },
     "app:reschedule-cup-round" => function (ContainerInterface $container): RescheduleCupRoundCommand {
         return new RescheduleCupRoundCommand($container);
+    },
+    "app:survey-results" => function (ContainerInterface $container): SurveyResultsCommand {
+        return new SurveyResultsCommand($container);
+    },
+    "app:survey-import" => function (ContainerInterface $container): SurveyImportCommand {
+        return new SurveyImportCommand($container);
     },
     "app:create-transfer-formations" => function (ContainerInterface $container): CreateFormationsCommand {
         return new CreateFormationsCommand($container);

@@ -1,5 +1,96 @@
 # SuperElf API
 
+## Enquête
+
+Enquêtes en antwoorden worden in de database opgeslagen. Kopieer en bewerk
+het [enquêtevoorbeeld](surveys/survey-2026-12-19.json), inclusief de datums,
+of maak een eigen JSON-bestand zonder id, bijvoorbeeld:
+
+```json
+{
+  "title": "Korte enquête",
+  "intro": "We horen graag wat je van SuperElf vindt.",
+  "start": "2026-12-01T00:00:00+01:00",
+  "end": "2027-01-01T00:00:00+01:00",
+  "questions": [
+    { "type": "yesno", "text": "Ik vind de competitie leuk." },
+    { "type": "choice", "text": "Wat gebruik je het meest?", "options": ["Competitie", "Beker", "Chat"] },
+    { "type": "open", "text": "Wat kan beter?" }
+  ]
+}
+```
+
+Bewaar het bestand als `surveys/survey-YYYY-MM-DD.json` en importeer het met:
+
+```sh
+php bin/console.php app:survey-import
+```
+
+Zonder `--date` gebruikt het commando de huidige datum in Nederlandse tijd
+(`Europe/Amsterdam`). Kies een andere bestandsdatum met bijvoorbeeld
+`--date=2026-12-19`. De datum in de bestandsnaam bepaalt alleen welk bestand
+wordt gelezen; `start` en `end` in de JSON bepalen de enquêteperiode.
+
+Alleen een bestand opslaan of wijzigen activeert geen enquête; importeer het
+om de enquête in de database op te slaan.
+
+Het commando toont de toegekende enquête-id. Wijzigen kan uitsluitend vóór
+zowel de oorspronkelijke als de nieuwe starttijd:
+
+```sh
+php bin/console.php app:survey-import --date=2026-12-19 --id=123
+```
+
+Enquêteperiodes mogen niet overlappen, ook niet bij import of wijziging. Voer
+imports en wijzigingen niet gelijktijdig uit: de controle gebruikt geen lock.
+Het begin is inclusief en het einde exclusief; een enquête kan dus precies beginnen
+wanneer de vorige eindigt. Er zijn één tot vijf verplichte vragen toegestaan,
+maximaal één open vraag van 200 tekens. Een `yesno`-vraag biedt Eens,
+Oneens en Geen mening. Een keuzevraag heeft twee of drie unieke eigen opties;
+Geen mening wordt automatisch toegevoegd, dus maximaal vier in totaal. Zet
+Geen mening niet zelf in de opties. De optionele
+`intro` is een tekst van maximaal 500 tekens en wordt boven de vragen getoond.
+Datums bevatten tijd
+en tijdzone: `Z` is UTC, `+01:00` is bijvoorbeeld Nederlandse wintertijd en
+`+02:00` zomertijd. Vul de gewenste periode expliciet in; de applicatie gebruikt
+niet automatisch de huidige datum.
+
+Een ingelogde gebruiker kan een enquête eenmaal invullen. Antwoorden zijn aan
+de gebruiker gekoppeld, niet aan een pool; de database voorkomt dubbele
+inzendingen, ook vanaf een ander apparaat of bij gelijktijdige verzoeken.
+Bijvoorbeeld: iemand in pool A en B vult maar één keer in en telt één keer mee.
+De deelnamestatus en melding werken ook op andere apparaten. Bij het verwijderen
+van een gebruiker worden diens antwoorden verwijderd en veranderen de totalen.
+
+Na het invullen ziet de deelnemer de actuele totalen van alle pools samen voor
+de gesloten vragen. Open antwoorden worden nooit in de uitslag aan deelnemers
+getoond. Alleen gebruikers die hebben ingevuld mogen de totalen opvragen. De
+meest recent begonnen enquête blijft zichtbaar tot een volgende enquête begint;
+historische enquêtes en antwoorden blijven beschikbaar via het beheercommando.
+Tijdens de enquêteperiode staat in het competitiescherm links van de chatknop
+een enquêteknop die naar een apart scherm leidt; een blauwe stip geeft aan dat
+de gebruiker nog niet heeft ingevuld. Na invullen verdwijnt de stip en zijn
+op dat scherm de totalen te zien. De enquêteknop in het onderste menu opent
+hetzelfde scherm.
+
+Bekijk als applicatiebeheerder de totalen en alle open antwoorden met naam:
+
+```sh
+php bin/console.php app:survey-results
+php bin/console.php app:survey-results --survey=123
+```
+
+Zonder `--survey` toont het commando de opgeslagen enquêtes met hun id en periode.
+
+De nieuwe Doctrine-mapping vereist een schema-update voordat antwoorden kunnen worden
+opgeslagen. Controleer bij uitrol eerst met `composer run doctrine-try` alle
+voorgestelde schemawijzigingen. Vervolgens voert `composer install` via het
+bestaande `post-install-cmd` automatisch `doctrine-update` uit. Gebruik daarbij
+niet `--no-scripts`; dit schema-commando past ook eventuele andere openstaande
+Doctrine-schemawijzigingen toe. Als de eerdere, nog niet uitgebrachte anonieme
+enquêtetabel al bestaat, stelt Doctrine voor die te verwijderen; controleer
+eerst dat deze geen te bewaren antwoorden bevat.
+
 ## Speelronden en viewperiodes: huidige werking
 
 Een Eredivisie-speelronde heeft een nummer; een SuperElf-`GameRound` is
