@@ -69,9 +69,8 @@ meest recent begonnen enquête blijft zichtbaar tot een volgende enquête begint
 historische enquêtes en antwoorden blijven beschikbaar via het beheercommando.
 Tijdens de enquêteperiode staat in het competitiescherm links van de chatknop
 een enquêteknop die naar een apart scherm leidt; een blauwe stip geeft aan dat
-de gebruiker nog niet heeft ingevuld. Na invullen verdwijnt de stip en zijn
-op dat scherm de totalen te zien. De enquêteknop in het onderste menu opent
-hetzelfde scherm.
+de gebruiker nog niet heeft ingevuld. Na invullen verdwijnt de stip en zijn op
+dat scherm de totalen te zien.
 
 Bekijk als applicatiebeheerder de totalen en alle open antwoorden met naam:
 
