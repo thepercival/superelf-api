@@ -93,18 +93,16 @@ final class GameRoundAction extends Action
                 }
             }
 
-            $lastInProgress = null;
-            $lastFinished = null;
-            $reversedGameRoundShells = array_reverse($gameRoundShells);
-            foreach( $reversedGameRoundShells as $gameRoundShell) {
-                if( $gameRoundShell->state === State::Finished && $lastFinished === null) {
-                    $lastFinished = $gameRoundShell; // 30
+            // the highest round with a started game, so a postponed game in an earlier round does not hold back a later round
+            $lastFinishedOrInProgress = null;
+            foreach( $gameRoundShells as $gameRoundShell) {
+                if( $gameRoundShell->inProgress === 0 && $gameRoundShell->finished === 0) {
+                    continue;
                 }
-                if( $gameRoundShell->state === State::InProgress && $lastInProgress === null) {
-                    $lastInProgress = $gameRoundShell;
+                if( $lastFinishedOrInProgress === null || $gameRoundShell->number > $lastFinishedOrInProgress->number) {
+                    $lastFinishedOrInProgress = $gameRoundShell;
                 }
             }
-            $lastFinishedOrInProgress = $lastInProgress ?? $lastFinished;
 
             $gameRoundNumbers = [
                 'firstCreatedOrInProgress' => $firstCreatedOrInProgress,

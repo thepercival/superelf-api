@@ -119,6 +119,17 @@ worden weergegeven. De validator controleert op wedstrijden tijdens de
 bewerkperioden en op overlappende viewperiodes, maar verbiedt niet dat hetzelfde
 speelrondenummer in twee viewperiodes voorkomt.
 
+### Standaard geselecteerde wedstrijdronde (competitiescherm)
+
+Het competitiescherm toont standaard de actieve ronde en de ronde ervoor. De
+actieve ronde is de ronde met het hoogste rondenummer waarin minstens één
+wedstrijd is afgerond of bezig is. Een uitgestelde wedstrijd in een eerdere
+ronde verandert dat niet. Voorbeeld: ronde 16 heeft nog één uitgestelde
+wedstrijd en ronde 17 is volledig gespeeld; het scherm toont dan 16 en 17.
+Is nog niets gespeeld, dan geldt de eerste ronde die nog gespeeld moet worden.
+Dit staat in `GameRoundAction::fetchActive` (veld `lastFinishedOrInProgress`).
+De `firstCreatedOrInProgress`-waarde voor het wedstrijdenscherm is ongewijzigd.
+
 De relevante code staat in
 [`SuperElfGameRoundSyncer`](app/Syncers/SuperElfGameRoundSyncer.php),
 [`CompetitionCreator`](domain/Competitions/CompetitionCreator.php),
